@@ -1,0 +1,32 @@
+# Only the model, its actions and the tools that rebuild them are tracked.
+# Everything below stays on disk but out of the repository.
+
+# Viewer page, interface and background art
+/index.html
+/serve.mjs
+/claw.svg
+/package.json
+/README.md
+/fonts/
+/src/art/
+/src/style.css
+/src/main.js
+/src/camera.js
+/src/interface.js
+/src/shadows.js
+
+# Single-file build of the viewer, and the tool that makes it
+/Cute-Claw.html
+/tools/standalone.mjs
+
+# three.js (re-download with: npm install three@0.187.0)
+/vendor/
+node_modules/
+
+# System and editor files
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+.vscode/
+.idea/
