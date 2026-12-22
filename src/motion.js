@@ -5,11 +5,12 @@ const up = V(0, 1, 0)
 const _delta = V(), _origin = V()
 
 // Solve from each hip down to the planted toe. The knees bow out along
-// the local stride direction. All targets are in ground space so a rotation or
-// bounce of the thorax can't pull a supporting foot through the floor.
-function placeLeg(leg, foot) {
+// the local stride direction. All targets are in the model's own ground space, so
+// a rotation or bounce of the thorax can't pull a supporting foot through the
+// floor, and the model itself can be moved, turned and scaled.
+function placeLeg(leg, foot, model) {
   const { links, hip, side } = leg
-  const origin = hip.getWorldPosition(_origin)
+  const origin = model.worldToLocal(hip.getWorldPosition(_origin))
   const knee = origin.clone().lerp(foot, .535)
   knee.x += side * .043
   knee.y = lerp(origin.y, foot.y, .249)
@@ -21,7 +22,7 @@ function placeLeg(leg, foot) {
     // Include nonuniform squash and stretch in the inverse parent transform.
     // The hip's parent is already current; later links follow the one just turned.
     if (i) bone.parent.updateWorldMatrix(false, false)
-    const delta = bone.parent.worldToLocal(_delta.copy(points[i + 1])).sub(bone.position)
+    const delta = bone.parent.worldToLocal(model.localToWorld(_delta.copy(points[i + 1]))).sub(bone.position)
     const end = delta.length()
     bone.quaternion.setFromUnitVectors(up, delta.normalize())
     mesh.scale.y = end / (i === 2 ? length + .047 * .62 : length)
@@ -309,6 +310,10 @@ export function sample(action, time) {
     const t = time % 3.88
     if (t < 1.56) hop(t, m, 1, 1)
     else if (t < 3.12) hop(t - 1.56, m, .67, -1)
+    // Ease the smile in and out around the pause between rounds.
+    const smile = windowed(t, 0, .2, 2.86, 3.12)
+    m.grin *= smile
+    m.pupil *= smile
   }
   if (action === 'surprise') surprise(time % S.length, m)
   if (action === 'eat') eat(time, m)
@@ -377,7 +382,7 @@ function loopAngles(phase, s) {
 }
 
 const _tip = V()
-function poseArm(arm, m) {
+function poseArm(arm, m, model) {
   const { side: s, shoulder, elbow, wrist, hinge, hingeAxis, fixedTip } = arm
   const g = m.guard, c = m.creep
   const tremble = .024 * m.shiver
@@ -406,12 +411,13 @@ function poseArm(arm, m) {
   hinge.quaternion.setFromAxisAngle(hingeAxis, -s * open)
   // Keep the rounded tips off the floor through compression and shoulder roll.
   shoulder.updateMatrixWorld()
-  const tip = wrist.localToWorld(_tip.copy(fixedTip))
+  const tip = model.worldToLocal(wrist.localToWorld(_tip.copy(fixedTip)))
   if (tip.y < .105) wrist.rotation.x -= (.105 - tip.y) * 1.25
 }
 
-// The pose depends only on the action, never on the camera.
-export function pose(rig, m) {
+// The pose depends only on the action, never on the camera. A walk that plants its
+// own steps can pass `feet`: where each of rig.legs stands, in the model's space.
+export function pose(rig, m, feet) {
   rig.root.position.set(m.x, m.y, m.z)
   rig.pivot.rotation.set(m.pitch, m.yaw, m.roll)
   rig.pivot.scale.set(1 - .52 * m.stretch, 1 + m.stretch, 1 - .41 * m.stretch)
@@ -447,7 +453,7 @@ export function pose(rig, m) {
     }
   }
   rig.model.updateMatrixWorld()
-  for (const arm of rig.arms) poseArm(arm, m)
+  for (const arm of rig.arms) poseArm(arm, m, rig.model)
   for (let i = 0; i < rig.spine.length; i++) {
     rig.spine[i].rotation.x = .103 * m.toss
     rig.spine[i].rotation.y = m.flick * i * .047
@@ -457,13 +463,14 @@ export function pose(rig, m) {
     root.rotation.x = pitch + .18 * m.toss * Math.abs(j)
     root.rotation.y = spread - j * m.fan
   }
-  for (const leg of rig.legs) {
+  rig.legs.forEach((leg, n) => {
+    if (feet) return placeLeg(leg, feet[n], rig.model)
     const groupA = (leg.i % 2 === 0) === (leg.side === 1)
     const target = leg.foot.clone()
     target.x += m.x * .46 + leg.side * (.213 * m.split + .052 * m.guard)
     target.z += m.z + (groupA ? m.stepA : m.stepB) + (1.5 - leg.i) * .077 * m.split
     target.y = .004 + m.air + (groupA ? m.upA : m.upB) + .114 * m.split
-    placeLeg(leg, target)
-  }
+    placeLeg(leg, target, rig.model)
+  })
   rig.model.updateMatrixWorld()
 }

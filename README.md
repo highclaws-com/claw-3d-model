@@ -10,6 +10,43 @@ no model files to download. It has a skeleton and four actions:
 | Happy jump | `jump` | Crouches and hops twice, throwing its claws up with a big grin |
 | Eat | `eat` | Feeds like a fly rubbing its face. The claws take turns carrying food to the mouth: while one is at the mouth, the other reaches out furthest |
 
+## Undertow, a game with the crawfish
+
+[`game/`](game) is a browser game built on this model: outlast a fast, deep river full
+of fish big enough to swallow you. Start a web server in this folder:
+
+```bash
+python3 -m http.server 8642
+```
+
+Then open <http://localhost:8642/game/>. Everything it needs is in this repository,
+including three.js, so it also runs offline.
+
+| Keys | |
+| --- | --- |
+| `W` `A` `S` `D` or arrows | Walk |
+| `Shift` | Sprint, which burns energy |
+| `E` or `Space` | Eat the worm next to you, or hold to graze on the weeds you're standing in |
+| Drag, scroll | Look around, zoom |
+| `P`, `M`, `R` | Pause, sound, start over |
+
+Touch screens and gamepads work too.
+
+- **Eat.** Worms are a big meal, and enough of them grow you a new shell, but you can't
+  move while you swallow. Weeds are a slower one, and the patch you're hiding in gets
+  thinner with every bite.
+- **Hide.** Fish can't see you in thick weeds if you stay slow. Don't settle in, though:
+  catfish find you by feel.
+- **Turn and run.** A fish bursting out of the murk in front of you roots you with
+  terror. Run the opposite way and it breaks into a few seconds of extra speed.
+- **Mind the current.** It always pushes downstream. In a surge, get behind a boulder,
+  into weeds, or stand still and hold on.
+
+More fish come as time goes on, they get quicker, and night falls every few minutes.
+Add `?quality=low` to the address for a slow graphics card (it adjusts itself
+otherwise), or `?seed=7` to play the same river again. In the browser console,
+`undertow` gives you the running game: try `undertow.predators.ambush(undertow.player)`.
+
 ## Files
 
 ```
@@ -22,6 +59,8 @@ src/occlusion.bin  baked soft shadows for the model
 src/motion.js      the four actions
 tools/bake.mjs     rebuilds src/occlusion.bin after you change the model
 tools/solve-eat.mjs  rebuilds the Eat claw loop after you change the model
+game/              Undertow: index.html is the page, main.js puts it together,
+                   game.js has the rules, vendor/ has three.js
 ```
 
 ## Put it on a web page
@@ -162,7 +201,9 @@ import { sample, blend, pose } from './src/motion.js'
 - **`sample(action, seconds)`** returns the pose of an action at a time, as a plain
   object. All four actions loop, so keep counting the seconds up.
 - **`pose(rig, motion)`** puts the model in that pose. Call it every frame before
-  rendering.
+  rendering. If your crawfish really walks, pass a third argument to plant its feet:
+  an array saying where each of `rig.legs` stands, in the model's own space.
+  `game/crawfish.js` does this.
 - **`blend(from, to, fraction)`** mixes two poses for smooth switches between
   actions, with `fraction` going from 0 to 1. It changes and returns `to`, so pass
   a copy of the old pose as `from`.

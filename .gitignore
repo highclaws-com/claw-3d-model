@@ -1,4 +1,4 @@
-# Only the model, its actions and the tools that rebuild them are tracked.
+# Only the model, its actions, the tools that rebuild them and the game are tracked.
 # Everything below stays on disk but out of the repository.
 
 # Viewer page, interface and background art
@@ -27,6 +27,11 @@ node_modules/
 .DS_Store
 Thumbs.db
 *.log
+nohup.out
 *.swp
+*~
+__pycache__/
+.env
+.env.*
 .vscode/
 .idea/

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Undertow: outlast the river</title>
+  <meta name="description" content="A crawfish, a fast river, and fish big enough to swallow it. Eat, hide, turn tail and last as long as you can.">
+  <meta name="theme-color" content="#06201f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff6a26' d='M8.6 22.5c-.3-1.6-1.2-2.6-2.3-3.9C3.2 15 2.3 10.6 4.3 6.7 5.9 3.5 9 1.6 12.7 1.5c-2 2.3-2.7 5.4-1.9 9 1.5-3.6 4-5.9 8.2-6.5 2.7 4.7 1.9 10.3-2.2 13.7-1.7 1.4-3 2.6-3.5 4.8Z'/%3E%3C/svg%3E">
+  <script>
+    // Browsers hold on to old copies of these files, so ask for each one under a new
+    // name every time: game.js?r=k3j9x2. List any new module here. three.js never changes.
+    const fresh = `?r=${Math.random().toString(36).slice(2)}`, imports = { three: './vendor/three/three.module.js' }
+    for (const name of ['main', 'game', 'crawfish', 'drift', 'fish', 'food', 'hud', 'input', 'minnows', 'post', 'predators', 'reach', 'riverbed', 'sound', 'view', 'water', 'weeds']) imports[`./${name}.js`] = `./${name}.js${fresh}`
+    for (const name of ['character', 'face', 'geometry', 'materials', 'motion', 'pincers']) imports[`../src/${name}.js`] = `../src/${name}.js${fresh}`
+    document.write(`<link rel="stylesheet" href="style.css${fresh}"><script type="importmap">${JSON.stringify({ imports })}<\/script>`)
+  </script>
+</head>
+<body data-mode="loading">
+  <canvas id="stage" aria-label="The river"></canvas>
+
+  <svg width="0" height="0" aria-hidden="true">
+    <symbol id="claw" viewBox="0 0 24 24"><path d="M8.6 22.5c-.3-1.6-1.2-2.6-2.3-3.9C3.2 15 2.3 10.6 4.3 6.7 5.9 3.5 9 1.6 12.7 1.5c-2 2.3-2.7 5.4-1.9 9 1.5-3.6 4-5.9 8.2-6.5 2.7 4.7 1.9 10.3-2.2 13.7-1.7 1.4-3 2.6-3.5 4.8Z"/></symbol>
+    <symbol id="worm" viewBox="0 0 24 24"><path d="M3 15c2.5-6 5-6 6.5-1.5s4 4.5 5.5 0S18.5 7 21 9.5" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></symbol>
+    <symbol id="weed" viewBox="0 0 24 24"><path d="M12 22C11 15 7 12 5 6c4 1 7 5 7.5 9C13 9 15 4 19 2c.5 7-3 12-5 20Z"/></symbol>
+    <symbol id="jaws" viewBox="0 0 24 24"><path d="M2 8c6-4 14-4 20 0l-2.5 3.5-2-2.5-2 3-2-3-1.5 3-1.5-3-2 3-2-3-2 2.5Zm0 8c6 4 14 4 20 0l-2.5-2.5-2 2-2-2.5-2 2.5-1.5-2.5-1.5 2.5-2-2.5-2 2.5-2-2Z"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 3 21 14h-5.5L12 9.7 8.5 14H3Z"/></symbol>
+  </svg>
+
+  <div id="hud">
+    <div class="vitals">
+      <div id="shells" class="shells"></div>
+      <div class="meter" id="energy"><i></i><span>Energy</span></div>
+      <div id="molt" class="molt"></div>
+    </div>
+    <div class="clock"><b id="time">0:00</b><span id="best"></span></div>
+    <div class="river">
+      <div class="dial" id="dial"><i></i></div>
+      <div class="current" id="current"><i></i><i></i><i></i><i></i><i></i></div>
+      <span id="flowing">Current</span>
+    </div>
+    <div id="marks"></div>
+    <svg id="flee" viewBox="-60 -60 120 120" hidden>
+      <circle r="42" class="track"/><circle r="42" class="fill" pathLength="1"/>
+      <g class="chevrons"><path d="M-15-52 0-66 15-52"/><path d="M-15-68 0-82 15-68"/><path d="M-15-84 0-98 15-84"/></g>
+    </svg>
+    <div id="floats"></div>
+    <div id="toasts" role="status"></div>
+    <div class="foot">
+      <p id="hint" hidden></p>
+      <div id="status"><b></b><i></i></div>
+    </div>
+  </div>
+
+  <div class="touch" aria-hidden="true">
+    <div id="stick" hidden><i></i></div>
+    <button id="touch-run" type="button">Sprint</button>
+    <button id="touch-eat" type="button">Eat</button>
+  </div>
+  <div class="corner">
+    <button id="mute" type="button" aria-pressed="false">Sound on</button>
+    <button id="hold" type="button">Pause</button>
+  </div>
+
+  <section id="title" class="sheet">
+    <h1>Undertow</h1>
+    <p class="lede">You're small, orange and delicious. Outlast the river.</p>
+    <ul class="rules">
+      <li><svg><use href="#worm"/></svg><div><b>Eat to keep going.</b> Worms are a big meal, and five of them grow you a new shell, but you can't move while you swallow. Weeds are a slow one, and you're eating your own cover.</div></li>
+      <li><svg><use href="#weed"/></svg><div><b>Hide in the weeds.</b> Stay slow inside a thick patch and the big fish swim right past.</div></li>
+      <li><svg><use href="#jaws"/></svg><div><b>Turn and run.</b> A fish bursting out in front of you roots you with terror. Run the other way to break it, and you'll bolt.</div></li>
+    </ul>
+    <div class="keys">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
+      <span><kbd>Shift</kbd> sprint</span>
+      <span><kbd>E</kbd> eat</span>
+      <span><kbd>P</kbd> pause</span>
+      <span>Drag to look around</span>
+    </div>
+    <div class="go"><button id="start" class="main" type="button" disabled>Filling the river…</button><span id="record"></span></div>
+  </section>
+
+  <section id="paused" class="sheet centre" hidden>
+    <h2>Paused</h2>
+    <p class="lede">The river can wait.</p>
+    <div class="go"><button id="resume" class="main" type="button">Carry on</button><button id="again" type="button">Start over</button></div>
+    <div class="keys">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>Shift</kbd> sprint</span><span><kbd>E</kbd> eat</span><span><kbd>M</kbd> sound</span><span><kbd>R</kbd> start over</span>
+    </div>
+  </section>
+
+  <section id="over" class="sheet centre" hidden>
+    <p id="cause" class="lede"></p>
+    <h2 id="lasted"></h2>
+    <p id="newbest"></p>
+    <dl id="tally"></dl>
+    <p id="tip"></p>
+    <div class="go"><button id="retry" class="main" type="button">Try again</button></div>
+    <p class="small"><kbd>Enter</kbd> or <kbd>R</kbd></p>
+  </section>
+
+  <p id="trouble" class="sheet centre" hidden></p>
+  <noscript><p class="sheet centre">This game needs JavaScript.</p></noscript>
+  <script>
+    // Modules don't load from a file, so say what to do instead of showing nothing.
+    if (location.protocol === 'file:') {
+      document.getElementById('title').hidden = true
+      const p = document.getElementById('trouble')
+      p.hidden = false
+      p.innerHTML = 'Browsers only run this game from a web server. In the claw-3d-model folder, run<br><code>python3 -m http.server 8642</code><br>and open <code>http://localhost:8642/game/</code>'
+    }
+  </script>
+  <script type="module">import './main.js'</script>
+</body>
+</html>
